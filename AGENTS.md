@@ -14,3 +14,4 @@
 - CONTPAQ source workbooks are retained byte-for-byte in the admin-only originals table rather than public assets; this keeps customer data private and bypasses the currently timing-out storage upload service.
 - Accounting costs use a role-validated atomic RPC with existing catalog margin precedence and rounding; product triggers timestamp real edits and audit every cost/price change so other edit paths remain traceable.
 - WhatsApp Meta access tokens are resolved per phone number/WABA through supabase/functions/_shared/whatsapp-token.ts; lines in separate Meta business accounts use their own secret so one system user never needs access to every account.
+- Shared internal data and private storage buckets gate signed-in access with public.is_internal_user(auth.uid()) (has any user_roles row), never USING (true); sign-up is open, so only admin-assigned roles may unlock staff data.
