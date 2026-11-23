@@ -12257,6 +12257,7 @@ export type Database = {
         Args: { _req_id: string; _user_id: string }
         Returns: boolean
       }
+      is_internal_user: { Args: { _user_id: string }; Returns: boolean }
       list_ejecutivos_activos: {
         Args: never
         Returns: {

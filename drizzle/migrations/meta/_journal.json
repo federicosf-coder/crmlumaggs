@@ -148,6 +148,13 @@
       "when": 1793914972217,
       "tag": "0020_limpieza_pruebas_agente_galsa",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795461850146,
+      "tag": "0021_restrict_internal_access",
+      "breakpoints": true
     }
   ]
 }
