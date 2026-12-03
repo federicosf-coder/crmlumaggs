@@ -1,3 +1,4 @@
+import type React from "react";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,7 +29,13 @@ interface AuthContextType {
   refreshProfile: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+// Keep one context instance across hot reloads so providers and consumers always match.
+const authContextStore = globalThis as typeof globalThis & {
+  __lumaggsAuthContext?: React.Context<AuthContextType | undefined>;
+};
+const AuthContext =
+  authContextStore.__lumaggsAuthContext ??
+  (authContextStore.__lumaggsAuthContext = createContext<AuthContextType | undefined>(undefined));
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
