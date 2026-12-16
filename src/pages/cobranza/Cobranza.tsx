@@ -1917,6 +1917,8 @@ function DetallePagoSheet({ open, onOpenChange, pago, onChanged, onAplicar }: { 
   const { user, profile, hasAnyRole } = useAuth();
   const canEditEstatus = hasAnyRole(["admin", "manager", "accounting"]);
   const { aplicaciones, refetch } = useCobranzaAplicaciones(pago?.id || null);
+  // Al reabrir el mismo pago, recargar: pudo aplicarse a otra factura desde otro diálogo.
+  useEffect(() => { if (open) refetch(); }, [open, refetch]);
   const [openEnviar, setOpenEnviar] = useState(false);
   const [ccEmailsFlow, setCcEmailsFlow] = useState<string[]>([]);
   const [replyToFlow, setReplyToFlow] = useState<string | undefined>(undefined);
