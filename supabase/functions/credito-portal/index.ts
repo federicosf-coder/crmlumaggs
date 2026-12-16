@@ -519,6 +519,21 @@ Deno.serve(async (req) => {
       return json({ url: signed.signedUrl })
     }
 
+    // Formato en blanco: el bucket es privado; solo se entrega con sesión válida del portal.
+    if (action === 'formato_blanco') {
+      const { data: files, error: lErr } = await supabase.storage.from('credito-formatos').list('', { limit: 50 })
+      if (lErr) return json({ error: 'list_error' }, 500)
+      const f = (files || [])
+        .filter((o) => o.name.startsWith('formato-solicitud-credito'))
+        .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0]
+      if (!f) return json({ error: 'not_found' }, 404)
+      const ext = f.name.split('.').pop()
+      const { data: signed, error } = await supabase.storage.from('credito-formatos')
+        .createSignedUrl(f.name, 600, { download: `Solicitud_de_Credito_formato.${ext}` })
+      if (error || !signed) return json({ error: 'sign_error' }, 500)
+      return json({ url: signed.signedUrl })
+    }
+
     if (action === 'notify_ejecutivo') {
       const nota = String(body.mensaje || '').slice(0, 1000)
       const { data: r } = await supabase.from('credit_requests')

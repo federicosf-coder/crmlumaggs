@@ -1763,7 +1763,7 @@ function CreditoPortalInner() {
                     <FileText className="h-3.5 w-3.5 mr-1.5" />Generar Todos los PDF
                   </Button>
                 )}
-                <Button size="sm" variant="outline" onClick={() => descargarFormatoBlanco()}>
+                <Button size="sm" variant="outline" onClick={() => descargarFormatoBlanco(async () => (token ? (await callPortal("formato_blanco", token))?.url ?? null : null))}>
                   Descargar formato en blanco (llenar a mano)
                 </Button>
                 <Button

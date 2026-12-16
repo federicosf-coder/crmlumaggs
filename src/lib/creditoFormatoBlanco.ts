@@ -14,8 +14,19 @@ export async function getFormatoBlanco(): Promise<{ path: string; updated_at?: s
   return f ? { path: f.name, updated_at: f.updated_at || undefined } : null;
 }
 
-/** Descarga el formato en blanco para llenarse a mano. */
-export async function descargarFormatoBlanco() {
+/**
+ * Descarga el formato en blanco para llenarse a mano.
+ * El personal interno lo lee directo; el portal del cliente (sin cuenta) pasa
+ * `obtenerUrl`, que pide el enlace temporal con su sesión del portal.
+ */
+export async function descargarFormatoBlanco(obtenerUrl?: () => Promise<string | null>) {
+  if (obtenerUrl) {
+    let url: string | null = null;
+    try { url = await obtenerUrl(); } catch { url = null; }
+    if (!url) { toast.error("No se pudo descargar el formato. Pide al administrador que lo suba."); return; }
+    window.location.href = url;
+    return;
+  }
   const f = await getFormatoBlanco();
   if (!f) { toast.error("Aún no hay un formato en blanco cargado. Pide al administrador que lo suba."); return; }
   const ext = f.path.split(".").pop();
