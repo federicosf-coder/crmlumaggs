@@ -1,5 +1,6 @@
 import { companyOption } from "@/lib/companyLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,7 +18,7 @@ import { mapEmisorAEmpresaVendedora, mapSerieAPlaza, normalizarTexto, palabrasSi
 import { fetchAllRows } from "@/lib/supabasePagination";
 import { sugerirEjecutivoPorPlaza, type FuentesEjecutivo } from "@/lib/ejecutivoPorPlaza";
 import { RevisionPlazaEjecutivo } from "./importarXml/RevisionPlazaEjecutivo";
-import { FiltroChipsMulti } from "./rvs/components/FiltroChipsMulti";
+import { coincidePlazaXml } from "./importarXml/plazaFilter";
 
 
 const BUCKET = "facturas-xml";
@@ -51,6 +52,8 @@ function leerArchivo(file: File): Promise<string> {
 }
 
 export default function ImportarFacturasXML() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const plazaFiltro = searchParams.get("plaza") || "all";
   const [dragOver, setDragOver] = useState(false);
   const [procesando, setProcesando] = useState(false);
   const [importandoId, setImportandoId] = useState<string | null>(null);
@@ -71,7 +74,6 @@ export default function ImportarFacturasXML() {
   const [estatusManual, setEstatusManual] = useState<Record<string, string>>({});
   const [mostrarBusquedaAmplia, setMostrarBusquedaAmplia] = useState<Record<string, boolean>>({});
   const [mostrarCambioClienteExacto, setMostrarCambioClienteExacto] = useState<Record<string, boolean>>({});
-  const [plazasFiltroRevision, setPlazasFiltroRevision] = useState<string[]>([]);
 
 
 
@@ -489,31 +491,10 @@ export default function ImportarFacturasXML() {
     !empresaVendedoraResuelta(row);
 
   const pendientes = (filas as IntakeRow[]).filter((r) => r.estatus === "pendiente");
-  const listas = pendientes.filter((r) => !necesitaRevision(r));
+  const pendientesFiltradas = pendientes.filter((r) => coincidePlazaXml(plazaResuelta(r), plazaFiltro));
+  const listas = pendientesFiltradas.filter((r) => !necesitaRevision(r));
   const revision = pendientes.filter((r) => necesitaRevision(r));
-
-  const plazasOpcionesRevision = useMemo(() => {
-    const mapa = new Map<string, string>();
-    for (const row of revision) {
-      const id = plazaResuelta(row);
-      if (!id) continue;
-      const nombre = (plazas as any[]).find((p) => p.id === id)?.nombre || id;
-      mapa.set(id, nombre);
-    }
-    return Array.from(mapa.entries())
-      .sort((a, b) => a[1].localeCompare(b[1]))
-      .map(([, nombre]) => nombre);
-  }, [revision, plazas]);
-
-  const revisionFiltradas = useMemo(() => {
-    if (plazasFiltroRevision.length === 0) return revision;
-    return revision.filter((row) => {
-      const id = plazaResuelta(row);
-      if (!id) return false;
-      const nombre = (plazas as any[]).find((p) => p.id === id)?.nombre;
-      return nombre && plazasFiltroRevision.includes(nombre);
-    });
-  }, [revision, plazasFiltroRevision, plazas]);
+  const revisionFiltradas = pendientesFiltradas.filter((r) => necesitaRevision(r));
 
   useEffect(() => {
     for (const row of pendientes) {
@@ -1194,6 +1175,24 @@ export default function ImportarFacturasXML() {
         </div>
       </div>
 
+      <div className="max-w-xs space-y-1.5">
+        <Label htmlFor="plaza-filtro-xml" className="text-[11px] uppercase tracking-wide text-muted-foreground">Filtrar por plaza</Label>
+        <Select value={plazaFiltro} onValueChange={(value) => setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          if (value === "all") next.delete("plaza");
+          else next.set("plaza", value);
+          return next;
+        })}>
+          <SelectTrigger id="plaza-filtro-xml"><SelectValue placeholder="Todas las plazas" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas las plazas</SelectItem>
+            {(plazas as any[]).map((p) => <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>)}
+            <SelectItem value="sin_plaza">Sin plaza detectada</SelectItem>
+          </SelectContent>
+        </Select>
+        <p className="text-xs font-light text-muted-foreground">Aplica a las listas para importar y a las que necesitan revisión.</p>
+      </div>
+
       <RevisionPlazaEjecutivo plazas={plazas as any[]} ejecutivos={profilesActivos as any[]} />
 
       {/* Dropzone */}
@@ -1264,14 +1263,6 @@ export default function ImportarFacturasXML() {
                 <AlertTriangle className="h-4 w-4 text-amber-600" /> Necesitan revisión ({revisionFiltradas.length}{" "}
                 {revision.length !== revisionFiltradas.length && `de ${revision.length}`})
               </h2>
-              {plazasOpcionesRevision.length > 0 && (
-                <FiltroChipsMulti
-                  titulo="Filtrar por plaza"
-                  opciones={plazasOpcionesRevision}
-                  seleccion={plazasFiltroRevision}
-                  onChange={setPlazasFiltroRevision}
-                />
-              )}
               {revisionFiltradas.some(elegibleAutomatico) && (
                 <div>
                   <Button size="sm" variant="secondary" disabled={registrandoLote} onClick={handleRegistrarAutomaticoLote}>
