@@ -25,6 +25,7 @@ import { ExportFieldsDialog, ExportField } from "@/components/documents/ExportFi
 import { ExportFilterDialog, ExportFilters } from "@/components/documents/ExportFilterDialog";
 import { fetchAllRows } from "@/lib/supabasePagination";
 import { openDocFilesSignedUrl } from "@/lib/storageSignedUrl";
+import { getDocumentoPlazaFilter } from "./documentoPlazaFilter";
 
 // Column visibility config per document type
 type ColumnKey = "numero" | "cliente" | "ejecutivo" | "plaza" | "fecha" | "fecha_vencimiento" | "fecha_programada" | "total" | "saldo" | "estatus" | "pdf" | "oc_cliente" | "tipo_pago";
@@ -233,7 +234,7 @@ export default function DocumentsList() {
   const tipoFilter = searchParams.get("tipo") || "cotizacion";
   const empresaFilter = searchParams.get("empresa") || "lumaggs_chevron";
   const ejecutivoFilter = searchParams.get("ejecutivo") || "all";
-  const plazaFilter = searchParams.get("plaza") || "";
+  const plazaFilter = searchParams.get("plaza") || "all";
 
   const [search, setSearch] = useState("");
   const [duplicating, setDuplicating] = useState<string | null>(null);
@@ -427,7 +428,9 @@ export default function DocumentsList() {
         .order("created_at", { ascending: false });
       if (tipoFilter !== "all") q = q.eq("tipo_documento", tipoFilter as any);
       if (ejecutivoFilter !== "all") q = q.eq("ejecutivo_venta_id", ejecutivoFilter);
-      if (plazaFilter && plazaFilter !== "all") q = q.or(`plaza_id.eq.${plazaFilter},plaza_id.is.null`);
+      const plazaQueryFilter = getDocumentoPlazaFilter(tipoFilter, plazaFilter);
+      if (plazaQueryFilter?.mode === "eq") q = q.eq("plaza_id", plazaQueryFilter.plazaId);
+      if (plazaQueryFilter?.mode === "eqOrNull") q = q.or(`plaza_id.eq.${plazaQueryFilter.plazaId},plaza_id.is.null`);
       if (tipoPagoFilter === "contado") q = q.eq("tipo_pago", "contado" as any);
       else if (tipoPagoFilter === "directo") q = q.eq("tipo_pago", "credito_directo" as any);
       else if (tipoPagoFilter === "cescemex") q = q.eq("tipo_pago", "credito_cescemex" as any);
@@ -1029,13 +1032,14 @@ export default function DocumentsList() {
 
       {/* Plaza filter buttons */}
       {filtrosVisibles && plazas.length > 0 && (
-        <div className="flex gap-1.5 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="mr-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Plaza:</span>
           <button
             type="button"
             onClick={() => setFilter("plaza", "all")}
             className={`inline-flex items-center gap-1.5 h-7 px-3 rounded-full border text-xs font-medium transition-all ${plazaFilter === "all" ? "bg-slate-800 text-white border-slate-800" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"}`}
           >
-            Todas
+            Todas las plazas
           </button>
           {plazas.map((p: any) => {
             const c = plazaColor(p.id);
