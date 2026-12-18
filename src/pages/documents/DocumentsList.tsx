@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect } from "react";
 import { parseLocalDate } from "@/lib/formatters";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useModuleAccess } from "@/hooks/useModuleAccess";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ import { ExportFilterDialog, ExportFilters } from "@/components/documents/Export
 import { fetchAllRows } from "@/lib/supabasePagination";
 import { openDocFilesSignedUrl } from "@/lib/storageSignedUrl";
 import { getDocumentoPlazaFilter } from "./documentoPlazaFilter";
+import { createDocumentsListState } from "./documentListNavigation";
 
 // Column visibility config per document type
 type ColumnKey = "numero" | "cliente" | "ejecutivo" | "plaza" | "fecha" | "fecha_vencimiento" | "fecha_programada" | "total" | "saldo" | "estatus" | "pdf" | "oc_cliente" | "tipo_pago";
@@ -225,26 +226,45 @@ function clienteTexto(c: any): string {
 
 export default function DocumentsList() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { hasRole, user, profile } = useAuth();
   const isAdmin = hasRole("admin");
   const qc = useQueryClient();
 
-  // Persist filters via URL search params
+  // Toda la lista queda en la URL para recuperarla al volver desde un documento.
   const tipoFilter = searchParams.get("tipo") || "cotizacion";
   const empresaFilter = searchParams.get("empresa") || "lumaggs_chevron";
   const ejecutivoFilter = searchParams.get("ejecutivo") || "all";
   const plazaFilter = searchParams.get("plaza") || "all";
+  const search = searchParams.get("q") || "";
+  const sortBy = searchParams.get("orden") || (tipoFilter === "factura" ? "numero_factura_desc" : "date_desc");
+  const viewMode = searchParams.get("vista") === "kanban" ? "kanban" : "list";
 
-  const [search, setSearch] = useState("");
+  const setFilter = useCallback((key: string, value: string) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      next.delete("pagina");
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  const setSearch = (value: string) => setFilter("q", value);
+  const setSortBy = (value: string) => setFilter("orden", value);
+  const setViewMode = (value: "list" | "kanban") => setFilter("vista", value);
+  const changeTipo = (value: string) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.set("tipo", value);
+      next.delete("orden");
+      next.delete("pagina");
+      return next;
+    }, { replace: true });
+  };
+
   const [duplicating, setDuplicating] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState(tipoFilter === "factura" ? "numero_factura_desc" : "date_desc");
-
-  // Reset to default sort when document type changes (or on mount/refresh)
-  useEffect(() => {
-    setSortBy(tipoFilter === "factura" ? "numero_factura_desc" : "date_desc");
-  }, [tipoFilter]);
-  const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
   const [filtrosVisibles, setFiltrosVisibles] = useState<boolean>(() => {
     try { return localStorage.getItem("documentos:filtros_visibles") !== "0"; } catch { return true; }
   });
@@ -264,29 +284,44 @@ export default function DocumentsList() {
   const [exportOpen, setExportOpen] = useState(false);
 
   // Pagination
-  const [pageSize, setPageSize] = useState<number>(50);
-  const [currentPage, setCurrentPage] = useState<number>(1);
+  const parsedPageSize = Number(searchParams.get("por_pagina"));
+  const pageSize = [25, 50, 100].includes(parsedPageSize) ? parsedPageSize : 50;
+  const parsedPage = Number(searchParams.get("pagina"));
+  const currentPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const setPageSize = (value: number) => setFilter("por_pagina", String(value));
+  const setCurrentPage = (value: number | ((current: number) => number)) => {
+    const nextPage = typeof value === "function" ? value(currentPage) : value;
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (nextPage > 1) next.set("pagina", String(nextPage));
+      else next.delete("pagina");
+      return next;
+    }, { replace: true });
+  };
 
   // Extra filter toolbar state
-  const [tipoPagoFilter, setTipoPagoFilter] = useState<string>("all");
-  const [fechaDesde, setFechaDesde] = useState<string>("");
-  const [fechaHasta, setFechaHasta] = useState<string>("");
-  const [estatusCotFilter, setEstatusCotFilter] = useState<string>("all");
-  const [estatusPedFilter, setEstatusPedFilter] = useState<string>(searchParams.get("estatus") || "all");
-  const [estatusFacFilter, setEstatusFacFilter] = useState<string>("all");
-  const [revisionFilter, setRevisionFilter] = useState<string>(() => {
-    const r = searchParams.get("revision");
-    return r === "si" || r === "no" ? r : "all";
-  });
-  useEffect(() => { setCurrentPage(1); }, [tipoFilter, empresaFilter, ejecutivoFilter, plazaFilter, search, pageSize, estatusPedFilter, revisionFilter]);
+  const tipoPagoFilter = searchParams.get("tipo_pago") || "all";
+  const fechaDesde = searchParams.get("fecha_desde") || "";
+  const fechaHasta = searchParams.get("fecha_hasta") || "";
+  const estatusCotFilter = searchParams.get("estatus_cotizacion") || "all";
+  const estatusPedFilter = searchParams.get("estatus") || "all";
+  const estatusFacFilter = searchParams.get("estatus_factura") || "all";
+  const revisionParam = searchParams.get("revision");
+  const revisionFilter = revisionParam === "si" || revisionParam === "no" ? revisionParam : "all";
+  const setTipoPagoFilter = (value: string) => setFilter("tipo_pago", value);
+  const setFechaDesde = (value: string) => setFilter("fecha_desde", value);
+  const setFechaHasta = (value: string) => setFilter("fecha_hasta", value);
+  const setEstatusCotFilter = (value: string) => setFilter("estatus_cotizacion", value);
+  const setEstatusPedFilter = (value: string) => setFilter("estatus", value);
+  const setEstatusFacFilter = (value: string) => setFilter("estatus_factura", value);
+  const setRevisionFilter = (value: string) => setFilter("revision", value);
+
   const clearFilters = () => {
-    setTipoPagoFilter("all");
-    setFechaDesde("");
-    setFechaHasta("");
-    setEstatusCotFilter("all");
-    setEstatusPedFilter("all");
-    setEstatusFacFilter("all");
-    setRevisionFilter("all");
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      ["tipo_pago", "fecha_desde", "fecha_hasta", "estatus_cotizacion", "estatus", "estatus_factura", "revision", "pagina"].forEach(key => next.delete(key));
+      return next;
+    }, { replace: true });
   };
   const activeFiltersCount =
     (tipoPagoFilter !== "all" ? 1 : 0) +
@@ -296,42 +331,6 @@ export default function DocumentsList() {
     (tipoFilter === "cotizacion" && revisionFilter !== "all" ? 1 : 0) +
     (tipoFilter === "pedido" && estatusPedFilter !== "all" ? 1 : 0) +
     (tipoFilter === "factura" && estatusFacFilter !== "all" ? 1 : 0);
-
-  // Sync cotizacion revision filter with URL ?revision
-  useEffect(() => {
-    if (tipoFilter !== "cotizacion") return;
-    setSearchParams(prev => {
-      const next = new URLSearchParams(prev);
-      if (revisionFilter && revisionFilter !== "all") {
-        next.set("revision", revisionFilter);
-      } else {
-        next.delete("revision");
-      }
-      return next;
-    }, { replace: true });
-  }, [revisionFilter, tipoFilter, setSearchParams]);
-
-  // Sync pedido status filter with URL ?estatus
-  useEffect(() => {
-    if (tipoFilter !== "pedido") return;
-    setSearchParams(prev => {
-      const next = new URLSearchParams(prev);
-      if (estatusPedFilter && estatusPedFilter !== "all") {
-        next.set("estatus", estatusPedFilter);
-      } else {
-        next.delete("estatus");
-      }
-      return next;
-    }, { replace: true });
-  }, [estatusPedFilter, tipoFilter, setSearchParams]);
-
-  const setFilter = useCallback((key: string, value: string) => {
-    setSearchParams(prev => {
-      const next = new URLSearchParams(prev);
-      next.set(key, value);
-      return next;
-    }, { replace: true });
-  }, [setSearchParams]);
 
   // Column visibility (persisted in localStorage by user + tipo_documento)
   const [visibleCols, setVisibleCols] = useState<Set<ColumnKey>>(new Set(DEFAULT_COLS_BY_TIPO[tipoFilter] || []));
@@ -584,6 +583,15 @@ export default function DocumentsList() {
     }
   });
 
+  const openDocument = (documentId: string) => {
+    navigate(`/documents/${documentId}`, {
+      state: createDocumentsListState(
+        sortedDocs.map((doc: any) => doc.id),
+        `${location.pathname}${location.search}`,
+      ),
+    });
+  };
+
   const totalDocs = sortedDocs.length;
   const totalPages = Math.max(1, Math.ceil(totalDocs / pageSize));
   const safePage = Math.min(currentPage, totalPages);
@@ -591,7 +599,7 @@ export default function DocumentsList() {
 
   // Helper for clickable sortable column headers
   const cycleSort = (ascKey: string, descKey: string) => {
-    setSortBy(prev => prev === descKey ? ascKey : prev === ascKey ? descKey : descKey);
+    setSortBy(sortBy === descKey ? ascKey : sortBy === ascKey ? descKey : descKey);
   };
   const SortableHead = ({ ascKey, descKey, children, className }: { ascKey: string; descKey: string; children: React.ReactNode; className?: string }) => {
     const active = sortBy === ascKey || sortBy === descKey;
@@ -983,7 +991,7 @@ export default function DocumentsList() {
               <button
                 key={tipo.value}
                 type="button"
-                onClick={() => setFilter("tipo", tipo.value)}
+                onClick={() => changeTipo(tipo.value)}
                 className={`inline-flex items-center h-9 px-4 rounded-full border text-sm font-medium transition-all ${isActive ? colors.active + " shadow-sm border-transparent" : `${colors.badge} border-transparent hover:opacity-80`}`}
               >
                 {tipo.label}
@@ -1286,7 +1294,7 @@ export default function DocumentsList() {
                     <button
                       key={doc.id}
                       type="button"
-                      onClick={() => navigate(`/documents/${doc.id}`)}
+                      onClick={() => openDocument(doc.id)}
                       className="w-full rounded-xl border border-border/60 bg-background/80 p-3 text-left shadow-sm active:bg-muted/50"
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -1385,7 +1393,7 @@ export default function DocumentsList() {
                       <TableRow
                         key={doc.id}
                         className={`cursor-pointer transition-colors duration-150 hover:bg-muted/50 ${selectedIds.has(doc.id) ? "bg-muted/30" : ""}`}
-                          onClick={() => navigate(`/documents/${doc.id}`)}
+                          onClick={() => openDocument(doc.id)}
                       >
                         <TableCell className="w-10 sticky left-0 z-10 bg-background" onClick={e => e.stopPropagation()}>
                           <Checkbox
@@ -1519,7 +1527,7 @@ export default function DocumentsList() {
                         )}
                         <TableCell className="sticky right-0 z-10 bg-background shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.15)]" onClick={e => e.stopPropagation()}>
                           <div className="flex gap-1">
-                            <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); navigate(`/documents/${doc.id}`); }} title="Editar">
+                            <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); openDocument(doc.id); }} title="Editar">
                               <Pencil className="h-4 w-4" />
                             </Button>
                             <Button variant="ghost" size="icon" disabled={duplicating === doc.id} onClick={(e) => handleDuplicate(e, doc)} title="Duplicar">

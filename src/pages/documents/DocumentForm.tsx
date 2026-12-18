@@ -1,7 +1,7 @@
 import { companyOption } from "@/lib/companyLabel";
 import { useState, useEffect, useRef } from "react";
 
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase as _supabaseTyped } from "@/integrations/supabase/client";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ArrowLeft, Plus, Trash2, Save, Download, Pencil, Copy, FileText, ShoppingCart, ExternalLink, MessageCircle, Send, Split, Truck } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Plus, Trash2, Save, Download, Pencil, Copy, FileText, ShoppingCart, ExternalLink, MessageCircle, Send, Split, Truck } from "lucide-react";
 import { downloadCotizacionPdf } from "@/lib/generateCotizacionPdf";
 import { WhatsAppActionDialog } from "@/components/whatsapp/WhatsAppActionDialog";
 import { format, addDays } from "date-fns";
@@ -44,6 +44,7 @@ import InstruccionesEspecialesCard from "@/components/documents/InstruccionesEsp
 import DividirPedidoDialog from "@/components/documents/DividirPedidoDialog";
 import DivisionesPedidoCard from "@/components/documents/DivisionesPedidoCard";
 import { EMPRESA_STYLES, TIPO_DOC_STYLES, plazaColor } from "./documentStyles";
+import { getDocumentListNavigation } from "./documentListNavigation";
 
 const ESTATUS_COT = [{ v: "borrador", l: "Borrador" }, { v: "impresa", l: "Impresa" }, { v: "enviada", l: "Enviada" }, { v: "aceptada", l: "Aceptada" }, { v: "rechazada", l: "Rechazada" }, { v: "vencida", l: "Vencida" }];
 const ESTATUS_PED = [{ v: "confirmado_cliente", l: "Confirmado Cliente" }, { v: "validado_contabilidad", l: "Validado Contabilidad" }, { v: "programado_entrega", l: "Programado Entrega" }, { v: "entregado", l: "Entregado" }, { v: "cancelado", l: "Cancelado" }];
@@ -109,7 +110,7 @@ interface LineItem {
   _nombre?: string;
 }
 
-export default function DocumentForm() {
+function DocumentFormContent() {
   const canViewCostos = useCanViewCostos();
   const { id } = useParams();
   const { data: lastDocSends, refetch: refetchDocSends } = useLastAutomationRuns(
@@ -118,6 +119,8 @@ export default function DocumentForm() {
   );
   const isEdit = !!id;
   const navigate = useNavigate();
+  const location = useLocation();
+  const listNavigation = getDocumentListNavigation(location.state, id);
   const [searchParams] = useSearchParams();
   const initialTipo = searchParams.get("tipo");
   const initialEmpresaId = searchParams.get("empresa_id") || "";
@@ -925,6 +928,9 @@ export default function DocumentForm() {
 
   const td = form.tipo_documento;
   const puedeEditarConPdf = isAdmin || hasRole("customer_service") || (td === "pedido" && hasRole("accounting"));
+  const goToListDocument = (documentId: string) => {
+    navigate(`/documents/${documentId}`, { state: location.state });
+  };
 
 
   return (
@@ -960,8 +966,10 @@ export default function DocumentForm() {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2 sm:gap-4">
-        <Button variant="ghost" size="icon" onClick={() => {
-          if (backSeguimientoId && backBrand) {
+        <Button variant="ghost" size="icon" aria-label="Volver" title="Volver" onClick={() => {
+          if (listNavigation?.returnTo) {
+            navigate(listNavigation.returnTo);
+          } else if (backSeguimientoId && backBrand) {
             navigate(`/seguimiento/${backBrand}?seguimiento_id=${backSeguimientoId}`);
           } else if (backTarget === "whatsapp") {
             navigate(backConversationId ? `/whatsapp?conversation_id=${backConversationId}` : "/whatsapp");
@@ -969,6 +977,33 @@ export default function DocumentForm() {
             navigate(-1);
           }
         }}><ArrowLeft className="h-5 w-5" /></Button>
+        {viewMode && listNavigation && (
+          <div className="flex items-center gap-1" aria-label="Navegar por los documentos filtrados">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Documento anterior"
+              title="Documento anterior"
+              disabled={!listNavigation.previousId}
+              onClick={() => listNavigation.previousId && goToListDocument(listNavigation.previousId)}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="min-w-16 text-center text-xs text-muted-foreground">
+              {listNavigation.position} de {listNavigation.total}
+            </span>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Documento siguiente"
+              title="Documento siguiente"
+              disabled={!listNavigation.nextId}
+              onClick={() => listNavigation.nextId && goToListDocument(listNavigation.nextId)}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
         <h1 className="text-lg font-bold text-foreground sm:text-2xl">
           {viewMode ? "Ver Documento" : isEdit ? "Editar Documento" : "Nuevo Documento"}
         </h1>
@@ -1930,4 +1965,9 @@ function CompanyContpaqInline({ companyId, initial, onSaved }: { companyId: stri
       </Button>
     </div>
   );
+}
+
+export default function DocumentForm() {
+  const { id } = useParams();
+  return <DocumentFormContent key={id || "new"} />;
 }
