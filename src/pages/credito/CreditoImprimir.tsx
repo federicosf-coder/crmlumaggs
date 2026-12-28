@@ -4,29 +4,10 @@ import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { camposFaltantesSolicitud } from "@/lib/creditoSolicitud";
 import { buildTokens, renderTemplate, templateKeyForFirma, PRINT_STYLES, TEMPLATE_LABELS, TemplateKey, LFPIORPI_DEFAULT_HTML } from "@/lib/creditoTemplates";
 
 type RenderedDoc = { html: string; entidad: "lumaggs" | "galsa"; titulo: string };
-
-/** Mismos 12 criterios de la función credit_request_completeness (sección formulario). */
-function camposFaltantesSolicitud(r: any): string[] {
-  const has = (v: any) => v !== null && v !== undefined && String(v).trim() !== "";
-  const arr = (v: any) => (Array.isArray(v) ? v : []);
-  const out: string[] = [];
-  if (!has(r?.razon_social)) out.push("razón social");
-  if (!has(r?.rfc)) out.push("RFC");
-  if (!has(r?.telefono)) out.push("teléfono");
-  if (!has(r?.correo_contacto)) out.push("correo de contacto");
-  if (!has(r?.domicilio_fiscal)) out.push("domicilio fiscal");
-  if (!has(r?.domicilio_comercial)) out.push("domicilio comercial");
-  if (!has(r?.giro_comercial)) out.push("giro comercial");
-  if (!has(r?.rep_legal_nombre)) out.push("nombre del representante legal");
-  if (!has(r?.rep_legal_rfc)) out.push("RFC del representante legal");
-  if (arr(r?.referencias_comerciales).length < 2) out.push("al menos 2 referencias comerciales");
-  if ((r?.aval_es_distinto ?? true) && !has(r?.aval_nombre)) out.push("datos del aval");
-  if (arr(r?.datos_bancarios).length < 1) out.push("al menos 1 cuenta bancaria");
-  return out;
-}
 
 export default function CreditoImprimir() {
   const { id, token, firmaKey } = useParams<{ id?: string; token?: string; firmaKey: string }>();

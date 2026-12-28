@@ -1,3 +1,4 @@
+import { relacionAvalMismaPersona, DIAS_CREDITO_DEFAULT } from "@/lib/creditoSolicitud";
 import { descargarFormatoBlanco } from "@/lib/creditoFormatoBlanco";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, Navigate } from "react-router-dom";
@@ -1430,7 +1431,8 @@ export default function CreditoDetail() {
   // Completitud por sección — mismo criterio que credit_request_completeness
   const secEmpresaOk = !!(
     form.razon_social && form.rfc && form.telefono && form.correo_contacto &&
-    form.domicilio_fiscal && form.domicilio_comercial && form.giro_comercial
+    form.domicilio_fiscal && form.domicilio_comercial && form.giro_comercial &&
+    String(form.antiguedad || "").trim() && Number(form.dias_credito) > 0
   );
   const secRepOk = !!(
     form.rep_legal_nombre && form.rep_legal_rfc &&
@@ -1642,15 +1644,18 @@ export default function CreditoDetail() {
 
             {/* Días de crédito */}
             <div className="space-y-1">
-              <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Días de crédito</Label>
+              <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Días de crédito <span className="text-destructive">*</span></Label>
               <Input
                 type="number"
                 className="h-9"
                 placeholder="30"
+                required
+                min={1}
                 value={form.dias_credito ?? ""}
                 onChange={(e) => set("dias_credito", e.target.value ? Number(e.target.value) : null)}
                 onBlur={async (e) => {
-                  const v = e.target.value ? Number(e.target.value) : null;
+                  const v = Number(e.target.value) > 0 ? Number(e.target.value) : DIAS_CREDITO_DEFAULT;
+                  set("dias_credito", v);
                   await supabase.from("credit_requests").update({ dias_credito: v }).eq("id", id!);
                 }}
               />
@@ -2200,7 +2205,7 @@ export default function CreditoDetail() {
                   );
                 })()}
               </Field>
-              <Field label="Antigüedad"><Input value={form.antiguedad || ""} onChange={(e) => set("antiguedad", e.target.value)} /></Field>
+              <Field label="Antigüedad *"><Input required placeholder="Ej. 15 años" className={!String(form.antiguedad || "").trim() ? "border-amber-400" : ""} value={form.antiguedad || ""} onChange={(e) => set("antiguedad", e.target.value)} /></Field>
             </Section>
             <Section title="Domicilio fiscal" complete={!!form.domicilio_fiscal}>
               <div className="sm:col-span-2">
@@ -2297,9 +2302,9 @@ export default function CreditoDetail() {
                   </div>
                 </Field>
               </div>
-              {form.aval_es_distinto && (
+              {(
                 <>
-                  {(() => {
+                  {form.aval_es_distinto && (() => {
                     const palIne = DOC_PALETTE["Identificación oficial"];
                     const palDom = DOC_PALETTE["Comprobante de domicilio"];
                     const hasIne = docsForKind("aval_ine_front").length > 0;
@@ -2410,8 +2415,18 @@ export default function CreditoDetail() {
                       </div>
                     );
                   })()}
-                  <Field label="Nombre"><Input value={form.aval_nombre || ""} onChange={(e) => set("aval_nombre", e.target.value)} /></Field>
-                  <Field label="Relación"><Input value={form.aval_relacion || ""} onChange={(e) => set("aval_relacion", e.target.value)} /></Field>
+                  {form.aval_es_distinto ? (
+                    <>
+                      <Field label="Nombre"><Input value={form.aval_nombre || ""} onChange={(e) => set("aval_nombre", e.target.value)} /></Field>
+                      <Field label="Relación"><Input value={form.aval_relacion || ""} onChange={(e) => set("aval_relacion", e.target.value)} /></Field>
+                    </>
+                  ) : (
+                    <>
+                      <Field label="Nombre (se toma del representante legal)"><Input readOnly disabled value={form.rep_legal_nombre || form.razon_social || ""} /></Field>
+                      <Field label="Relación"><Input readOnly disabled value={relacionAvalMismaPersona(form)} /></Field>
+                      <p className="sm:col-span-2 text-[11px] text-muted-foreground">Capture su dirección particular y régimen conyugal para que aparezcan en la solicitud impresa.</p>
+                    </>
+                  )}
                   <div className="sm:col-span-2">
                     <Field label="Dirección">
                       <AddressAutocompleteInput

@@ -1,4 +1,5 @@
 import { CREDITO_TIPO_PERSONA_LABEL } from "./credito";
+import { datosAval } from "./creditoSolicitud";
 
 export const TEMPLATE_KEYS = [
   "solicitud",
@@ -74,6 +75,7 @@ export function buildTokens(form: any, company: any = {}): Record<string, string
       .join("") + emptyBankRow.repeat(Math.max(0, 3 - bancosTop3.length));
 
   const tipo = form?.tipo_persona || form?.csf_tipo_persona || "moral";
+  const aval = datosAval(form);
 
   const emptyRefRow = `<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>`;
   const refsTop3 = referencias.slice(0, 3);
@@ -122,11 +124,11 @@ export function buildTokens(form: any, company: any = {}): Record<string, string
     datos_registro: form?.datos_registro || "",
     ultima_asamblea: form?.ultima_asamblea || "",
     administrador_presidente: form?.administrador_presidente || "",
-    aval_nombre: form?.aval_nombre || "",
-    aval_direccion: form?.aval_direccion || "",
-    aval_ciudad: form?.aval_ciudad || "",
-    aval_relacion: form?.aval_relacion || "",
-    aval_regimen: form?.aval_regimen_conyugal || "",
+    aval_nombre: aval.nombre,
+    aval_direccion: aval.direccion,
+    aval_ciudad: aval.ciudad,
+    aval_relacion: aval.relacion,
+    aval_regimen: aval.regimen,
     municipio: form?.ciudad_fiscal || "",
     tipo_persona_label: CREDITO_TIPO_PERSONA_LABEL[tipo] || "",
     rep_legal_nombre: form?.rep_legal_nombre || "",

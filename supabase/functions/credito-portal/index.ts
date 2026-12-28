@@ -582,6 +582,8 @@ Deno.serve(async (req) => {
         const f: string[] = []
         if (!has(r.razon_social)) f.push('razón social')
         if (!has(r.rfc)) f.push('RFC')
+        if (!has(r.antiguedad)) f.push('antigüedad')
+        if (!(Number(r.dias_credito) > 0)) f.push('días de crédito')
         if (!has(r.telefono)) f.push('teléfono')
         if (!has(r.correo_contacto)) f.push('correo de contacto')
         if (!has(r.domicilio_fiscal)) f.push('domicilio fiscal')

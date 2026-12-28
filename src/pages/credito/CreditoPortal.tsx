@@ -1,3 +1,4 @@
+import { camposFaltantesSolicitud, relacionAvalMismaPersona, DIAS_CREDITO_DEFAULT } from "@/lib/creditoSolicitud";
 import { descargarFormatoBlanco } from "@/lib/creditoFormatoBlanco";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -61,26 +62,6 @@ function fileToBase64(file: File): Promise<string> {
     fr.onerror = () => rej(fr.error);
     fr.readAsDataURL(file);
   });
-}
-
-/** Campos requeridos para poder imprimir la solicitud (espejo de la validación del portal). */
-function faltantesSolicitud(f: any): string[] {
-  const has = (v: any) => v !== null && v !== undefined && String(v).trim() !== "";
-  const arr = (v: any) => (Array.isArray(v) ? v : []);
-  const out: string[] = [];
-  if (!has(f?.razon_social)) out.push("razón social");
-  if (!has(f?.rfc)) out.push("RFC");
-  if (!has(f?.telefono)) out.push("teléfono");
-  if (!has(f?.correo_contacto)) out.push("correo de contacto");
-  if (!has(f?.domicilio_fiscal)) out.push("domicilio fiscal");
-  if (!has(f?.domicilio_comercial)) out.push("domicilio comercial");
-  if (!has(f?.giro_comercial)) out.push("giro comercial");
-  if (!has(f?.rep_legal_nombre)) out.push("nombre del representante legal");
-  if (!has(f?.rep_legal_rfc)) out.push("RFC del representante legal");
-  if (arr(f?.referencias_comerciales).length < 2) out.push("al menos 2 referencias comerciales");
-  if ((f?.aval_es_distinto ?? true) && !has(f?.aval_nombre)) out.push("datos del aval");
-  if (arr(f?.datos_bancarios).length < 1) out.push("al menos 1 cuenta bancaria");
-  return out;
 }
 
 const DOC_PALETTE: Record<string, { icon: any; bg: string; border: string; iconBg: string; iconColor: string; btn: string }> = {
@@ -454,7 +435,7 @@ function CreditoPortalInner() {
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [notifyMsg, setNotifyMsg] = useState("");
   const [notifying, setNotifying] = useState(false);
-  const faltantesSol = useMemo(() => faltantesSolicitud(form), [form]);
+  const faltantesSol = useMemo(() => camposFaltantesSolicitud(form), [form]);
   const msgBloqueo = faltantesSol.length > 0
     ? `La solicitud aún no está completa y no puede imprimirse. Falta: ${faltantesSol.join(", ")}. Si prefiere llenarla a mano, use "Descargar formato en blanco".`
     : null;
@@ -1045,14 +1026,20 @@ function CreditoPortalInner() {
 
               {/* Días de crédito */}
               <div className="space-y-1">
-                <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Días de crédito</Label>
+                <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Días de crédito <span className="text-destructive">*</span></Label>
                 <Input
                   type="number"
                   className="h-9"
                   placeholder="30"
                   value={form.dias_credito ?? 30}
                   onChange={(e) => set("dias_credito", e.target.value ? Number(e.target.value) : null)}
-                  onBlur={(e) => saveFields({ dias_credito: e.target.value ? Number(e.target.value) : 30 })}
+                  required
+                  min={1}
+                  onBlur={(e) => {
+                    const v = Number(e.target.value) > 0 ? Number(e.target.value) : DIAS_CREDITO_DEFAULT;
+                    set("dias_credito", v);
+                    saveFields({ dias_credito: v });
+                  }}
                 />
               </div>
 
@@ -1395,7 +1382,7 @@ function CreditoPortalInner() {
                     <Field label="Razón social"><Input value={form.razon_social || ""} onChange={(e) => set("razon_social", e.target.value)} /></Field>
                     <Field label="Nombre comercial"><Input value={form.nombre_comercial || ""} onChange={(e) => set("nombre_comercial", e.target.value)} /></Field>
                     <Field label="RFC"><Input value={form.rfc || ""} onChange={(e) => set("rfc", e.target.value.toUpperCase())} /></Field>
-                    <Field label="Antigüedad"><Input value={form.antiguedad || ""} onChange={(e) => set("antiguedad", e.target.value)} /></Field>
+                    <Field label="Antigüedad *"><Input required placeholder="Ej. 15 años" className={!String(form.antiguedad || "").trim() ? "border-amber-400" : ""} value={form.antiguedad || ""} onChange={(e) => set("antiguedad", e.target.value)} /></Field>
                     <Field label="Nombre de quien realiza el trámite"><Input value={form.client_nombre_contacto || ""} onChange={(e) => set("client_nombre_contacto", e.target.value)} /></Field>
                     <Field label="Correo de contacto"><Input type="email" value={form.correo_contacto || ""} onChange={(e) => set("correo_contacto", e.target.value)} /></Field>
                     <Field label="Teléfono de contacto"><Input type="tel" value={form.telefono || ""} onChange={(e) => set("telefono", e.target.value)} /></Field>
@@ -1446,10 +1433,20 @@ function CreditoPortalInner() {
                         </div>
                       </Field>
                     </div>
-                    {form.aval_es_distinto && (
+                    {(
                       <>
-                        <Field label="Nombre"><Input value={form.aval_nombre || ""} onChange={(e) => set("aval_nombre", e.target.value)} /></Field>
-                        <Field label="Relación"><Input value={form.aval_relacion || ""} onChange={(e) => set("aval_relacion", e.target.value)} /></Field>
+                        {form.aval_es_distinto ? (
+                          <>
+                            <Field label="Nombre"><Input value={form.aval_nombre || ""} onChange={(e) => set("aval_nombre", e.target.value)} /></Field>
+                            <Field label="Relación"><Input value={form.aval_relacion || ""} onChange={(e) => set("aval_relacion", e.target.value)} /></Field>
+                          </>
+                        ) : (
+                          <>
+                            <Field label="Nombre (se toma del representante legal)"><Input readOnly disabled value={form.rep_legal_nombre || form.razon_social || ""} /></Field>
+                            <Field label="Relación"><Input readOnly disabled value={relacionAvalMismaPersona(form)} /></Field>
+                            <p className="sm:col-span-2 text-[11px] text-muted-foreground">Capture su dirección particular, ciudad y régimen conyugal para que aparezcan en la solicitud impresa.</p>
+                          </>
+                        )}
                         <div className="sm:col-span-2">
                           <Field label="Dirección"><Input value={form.aval_direccion || ""} onChange={(e) => set("aval_direccion", e.target.value)} /></Field>
                         </div>

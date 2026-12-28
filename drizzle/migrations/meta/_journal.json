@@ -162,6 +162,13 @@
       "when": 1797451017327,
       "tag": "0022_credito_formatos_lectura_interna",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798483644548,
+      "tag": "0023_credito_dias_antiguedad_obligatorios",
+      "breakpoints": true
     }
   ]
 }

@@ -95,6 +95,7 @@ export default function CreditoList() {
         tipo: newTipo as any,
         created_by: user?.id,
         estado: "borrador",
+        dias_credito: 30,
       })
       .select("id")
       .single();
