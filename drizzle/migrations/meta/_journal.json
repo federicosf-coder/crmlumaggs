@@ -169,6 +169,13 @@
       "when": 1798483644548,
       "tag": "0023_credito_dias_antiguedad_obligatorios",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798483857084,
+      "tag": "0024_precio_clasificaciones_lectura_interna",
+      "breakpoints": true
     }
   ]
 }
