@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "run_id": "01a2c307-49e5-76fe-9831-76d038a2e852",
+  "refreshed_at": "2026-12-29T18:21:38.710258518Z",
+  "nudged_at": "2026-12-29T17:45:24.44Z",
+  "title": "Próximos pasos: pedidos entregados a tiempo",
+  "period": "Del 22 al 29 de diciembre de 2026",
+  "window": {
+    "from": "2026-12-22",
+    "to": "2026-12-29",
+    "visits": 210
+  },
+  "reports": [],
+  "steps": [
+    {
+      "id": "warn-when-delivery-not-saved",
+      "lane": "polish",
+      "title": "Avisar cuando una entrega no se guardó",
+      "status": "open",
+      "problem": "El equipo puede creer que una entrega quedó registrada sin que sea así",
+      "cause": "Al marcar \"Entregado\" en el tablero de rutas o en el detalle de entrega, la app muestra éxito aunque falle el guardado de la fecha o del pedido.",
+      "kind": "change",
+      "source": "code",
+      "target": {
+        "metric": "Pedidos confirmados como entregados cada semana",
+        "window_days": 14
+      },
+      "cta": "Avisar si falla el guardado",
+      "change": "Revisa cada guardado al marcar \"Entregado\" y muestra un error si falla, para repetirlo.",
+      "message": "Quiero que al marcar un pedido como \"Entregado\" la app me avise si algo no se guardó: hoy muestra \"Entrega registrada\" aunque falle. Es el paso warn-when-delivery-not-saved de .lovable/north-star/next-steps.json.",
+      "journey_step": "Programar y entregar",
+      "context": "En src/pages/documents/DeliverySchedule.tsx, confirmDelivery hace dos actualizaciones con await sin leer su error y siempre muestra \"Entrega registrada\". En src/pages/documents/EntregaDetalle.tsx, confirmDeliveryWithCoords no revisa el error al guardar la fecha real, las coordenadas ni la bitácora: el pedido puede quedar \"entregado\" sin fecha real. Revisar cada resultado, mostrar el error y no dar por cerrada la entrega si falla. Visitas a /delivery: 4 de 210 en 7 días."
+    },
+    {
+      "id": "show-route-delivery-proof",
+      "lane": "polish",
+      "title": "Mostrar la evidencia que sube el repartidor",
+      "status": "open",
+      "problem": "Nadie puede ver la evidencia que se sube al cerrar una entrega en ruta",
+      "cause": "El diálogo \"Entregado\" del tablero de rutas guarda el archivo de evidencia, pero ninguna pantalla lo muestra después.",
+      "kind": "change",
+      "source": "code",
+      "cta": "Mostrar la evidencia",
+      "change": "Muestra la evidencia de la ruta en el detalle de entrega, para probar que se entregó.",
+      "message": "Quiero ver en el detalle de entrega de cada pedido la evidencia que se sube al marcarlo \"Entregado\" desde el tablero de rutas; hoy se guarda pero no aparece en ningún lado. Es el paso show-route-delivery-proof de .lovable/north-star/next-steps.json.",
+      "journey_step": "Programar y entregar",
+      "context": "En src/pages/documents/DeliverySchedule.tsx (confirmDelivery) la evidencia se sube al almacenamiento privado de documentos y su dirección se guarda en el campo evidencia_url de la entrega programada; ningún componente lee ese campo. El almacenamiento es privado: mostrarla con una dirección firmada, como hace src/components/SignedDocImage.tsx, en src/pages/documents/EntregaDetalle.tsx junto a los archivos de evidencia que ya lista."
+    },
+    {
+      "id": "steady-order-form-layout",
+      "lane": "speed",
+      "title": "Evitar que el panel y el formulario de pedido brinquen al cargar",
+      "status": "open",
+      "why": "En el formulario de nuevo documento 5 de 8 mediciones de estabilidad salieron malas, y en el panel de inicio 18 de 40.",
+      "problem": "El panel y el formulario de pedido se mueven mientras se usan",
+      "cause": "El contenido cambia de lugar mientras termina de cargar, sobre todo en teléfonos, y el equipo puede tocar el campo o botón equivocado.",
+      "kind": "change",
+      "source": "user-behavior",
+      "target": {
+        "metric": "Pedidos confirmados como entregados cada semana",
+        "window_days": 14
+      },
+      "cta": "Estabilizar las pantallas",
+      "change": "Reserva el espacio de lo que se carga en el panel y en nuevo pedido, para capturar sin saltos.",
+      "message": "Quiero que el panel de inicio y el formulario de nuevo pedido no se muevan mientras cargan: 5 de 8 mediciones en el formulario y 18 de 40 en el panel salieron malas. Es el paso steady-order-form-layout de .lovable/north-star/next-steps.json.",
+      "journey_step": "Nuevo pedido",
+      "context": "Mediciones de estabilidad visual (CLS) del 22 al 29 de diciembre de 2026: /documents/new p75 1.18, 5 de 8 malas; / p75 0.54, 18 de 40 malas. En teléfonos el p75 general es 1.09 (27 de 57 malas); en computadoras 0.22 (24 de 98). Los mismos días /documents/new también tuvo 3 de 5 mediciones de respuesta (INP) malas. Archivos: src/pages/documents/DocumentForm.tsx y src/pages/Index.tsx; usar esqueletos de tamaño fijo y alturas reservadas."
+    },
+    {
+      "id": "faster-sign-in-response",
+      "lane": "speed",
+      "title": "Hacer que la pantalla de acceso responda rápido",
+      "status": "open",
+      "why": "En la pantalla de acceso 14 de 23 mediciones de respuesta salieron malas, con 1 segundo o más en el 25 % más lento.",
+      "problem": "El equipo espera más de un segundo cada vez que toca algo al entrar",
+      "cause": "La pantalla de acceso tarda en reaccionar a toques y teclas, y entrar a capturar o cerrar pedidos se vuelve lento.",
+      "kind": "change",
+      "source": "user-behavior",
+      "cta": "Acelerar el acceso",
+      "change": "Aligera lo que hace la pantalla de acceso al escribir y tocar, para entrar sin esperas.",
+      "message": "Quiero que la pantalla de acceso responda rápido: 14 de 23 mediciones de respuesta salieron malas esta semana. Es el paso faster-sign-in-response de .lovable/north-star/next-steps.json.",
+      "context": "Respuesta a interacciones (INP) en /auth del 22 al 29 de diciembre de 2026: p75 1008 ms, 14 de 23 mediciones malas. 41 de 210 visitas pasaron por /auth. También 8 de 22 mediciones de estabilidad malas ahí. Archivo: src/pages/Auth.tsx."
+    },
+    {
+      "id": "run-deep-security-scan",
+      "lane": "launch",
+      "title": "Revisar quién puede ver los datos de clientes con un análisis de seguridad",
+      "status": "open",
+      "problem": "Nunca se ha revisado si alguien ve datos de clientes que no le tocan",
+      "cause": "La app guarda clientes, precios, créditos y entregas, con portales que se abren sin iniciar sesión, y nunca se ha hecho un análisis de seguridad a fondo.",
+      "kind": "change",
+      "source": "security-scan",
+      "cta": "Hacer análisis de seguridad",
+      "change": "Ejecuta un análisis de seguridad a fondo y corrige lo que encuentre, para proteger a los clientes.",
+      "message": "Quiero un análisis de seguridad a fondo de la app, que nunca se ha hecho, para saber si alguien puede ver o cambiar datos que no le corresponden. Es el paso run-deep-security-scan de .lovable/north-star/next-steps.json.",
+      "context": "Último análisis de seguridad a fondo: nunca. La app inicia sesión al equipo, guarda datos de clientes y tiene rutas públicas de portal de crédito, firmas y descargas."
+    },
+    {
+      "id": "record-every-delivery-date",
+      "lane": "measurement",
+      "title": "Saber cuántos pedidos se entregan cada semana y si llegan a tiempo",
+      "status": "open",
+      "problem": "No se sabe cuántos pedidos se entregan cada semana ni si a tiempo",
+      "cause": "Al cambiar un pedido a \"Entregado\" en el tablero de documentos o en el formulario, no se guarda la fecha real de entrega.",
+      "kind": "change",
+      "source": "code",
+      "target": {
+        "metric": "Pedidos confirmados como entregados cada semana",
+        "window_days": 14
+      },
+      "cta": "Guardar la fecha de entrega",
+      "change": "Guarda la fecha real cuando un pedido pase a \"Entregado\", para compararla con la programada.",
+      "message": "Quiero que cada pedido que pase a \"Entregado\" guarde su fecha real de entrega, venga de donde venga, para saber cuántos se entregan cada semana y si llegan en la fecha programada. Es el paso record-every-delivery-date de .lovable/north-star/next-steps.json.",
+      "journey_step": "Programar y entregar",
+      "context": "Solo src/pages/documents/EntregaDetalle.tsx y el tablero de rutas (cuando el pedido está en una ruta) guardan la fecha real. src/components/documents/DocumentKanban.tsx (arrastrar a \"Entregado\"), el selector de estatus de src/pages/documents/DocumentForm.tsx y el tablero de rutas desde la bolsa de pendientes solo cambian el estatus. Del 22 al 29 de diciembre de 2026 hubo 4 visitas a /delivery y 0 a detalles de entrega, frente a 64 al formulario de nuevo documento: casi todos los cierres van por el camino sin fecha. Guardar la fecha en un solo lugar del servidor al cambiar el estatus resolvería todos los caminos."
+    }
+  ]
+}
