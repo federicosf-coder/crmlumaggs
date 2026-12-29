@@ -176,6 +176,13 @@
       "when": 1798483857084,
       "tag": "0024_precio_clasificaciones_lectura_interna",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798579859779,
+      "tag": "0025_contabilidad_costos_aplicar_orden_margenes",
+      "breakpoints": true
     }
   ]
 }

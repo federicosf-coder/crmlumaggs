@@ -23,6 +23,7 @@ import { ProductoBaseCombobox } from "@/components/inventory/ProductoBaseCombobo
 import PreciosConfigTab, { MARGIN_LEVELS, computePricesFromCost } from "./PreciosConfigTab";
 import { useStockPorProducto } from "@/hooks/useMapeoProductos";
 import { useCanViewCostos } from "@/hooks/useCanViewCostos";
+import { rangoEscala, resolverMargenes } from "@/lib/escalasPrecio";
 import { ALMACEN_LABELS, useKardexCargas } from "@/hooks/useInventario";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -452,15 +453,15 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
   // ─── Export ─────────────────────────────────────────
   const handleExport = () => {
     if (!productos.length) { toast.error("No hay productos para exportar"); return; }
-    const headers = ["codigo","nombre_producto","descripcion","presentacion","marca","aplicacion","uso","formula","viscosidad","categoria","linea","is_active",...(canViewCostos ? ["costo_actual"] : []),"precio_base_uf1","precio_uf2","precio_uf3","precio_uf4","precio_r1","precio_r2","precio_r3","precio_r4","precio_lista_galper"];
+    const headers = ["codigo","nombre_producto","descripcion","presentacion","marca","aplicacion","uso","formula","viscosidad","categoria","linea","is_active",...(canViewCostos ? ["costo_actual"] : []),"precio_base_uf1","precio_uf2","precio_uf3","precio_r1","precio_r2","precio_r3","precio_lista_galper"];
     const escCsv = (v: any) => { const s = String(v ?? ""); return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g, '""')}"` : s; };
     const rows = productos.map((p: any) => [
       p.codigo, p.nombre_producto, p.descripcion ?? "",
       p.presentaciones?.nombre ?? "", p.marca?.value ?? "", p.aplicacion?.value ?? "",
       p.uso?.value ?? "", p.formula?.value ?? "", p.viscosidad?.value ?? "",
       p.categoria?.value ?? "", p.linea?.value ?? "", p.is_active ? "true" : "false",
-      ...(canViewCostos ? [p.costo_actual] : []), p.precio_base_uf1, p.precio_uf2, p.precio_uf3, p.precio_uf4,
-      p.precio_r1, p.precio_r2, p.precio_r3, p.precio_r4, p.precio_lista_galper,
+      ...(canViewCostos ? [p.costo_actual] : []), p.precio_base_uf1, p.precio_uf2, p.precio_uf3,
+      p.precio_r1, p.precio_r2, p.precio_r3, p.precio_lista_galper,
     ].map(escCsv).join(","));
     const csv = [headers.join(","), ...rows].join("\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
@@ -516,7 +517,7 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
       const rows = lines.slice(1).map(l => parseLine(l));
       let updated = 0, created = 0, errors = 0, skipped = 0;
 
-      const numFields = [...(canViewCostos ? ["costo_actual"] : []),"precio_base_uf1","precio_uf2","precio_uf3","precio_uf4","precio_r1","precio_r2","precio_r3","precio_r4","precio_lista_galper"];
+      const numFields = [...(canViewCostos ? ["costo_actual"] : []),"precio_base_uf1","precio_uf2","precio_uf3","precio_r1","precio_r2","precio_r3","precio_lista_galper"];
       const textFields = new Set(["nombre_producto", "descripcion"]);
       const numFieldsSet = new Set(numFields);
       const lookupMap: Record<string, { field: string; resolve: (v: string) => string | null }> = {
@@ -582,6 +583,9 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
           }
           // unknown columns: ignored (already collected in unknownCols)
         }
+        // UF4 y R4 ya no se capturan: copian la escala 3.
+        if (payload.precio_uf3 != null) payload.precio_uf4 = payload.precio_uf3;
+        if (payload.precio_r3 != null) payload.precio_r4 = payload.precio_r3;
 
         const existingId = existingMap.get(codigo.toLowerCase());
         if (existingId) {
@@ -755,6 +759,9 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
   const save = useMutation({
     mutationFn: async (overrides?: Record<string, number>) => {
       const payload: any = { ...form, ...(overrides || {}) };
+      // UF4 y R4 ya no se capturan: copian la escala 3.
+      payload.precio_uf4 = payload.precio_uf3;
+      payload.precio_r4 = payload.precio_r3;
       for (const k of ["presentacion_id", "producto_base_id", "marca_id", "aplicacion_id", "uso_id", "formula_id", "viscosidad_id", "categoria_id", "linea_id", "precio_clasificacion_id"]) {
         if (!payload[k]) payload[k] = null;
       }
@@ -846,32 +853,17 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
   const saveWithRecalc = async () => {
     try {
       const costo = Number(form.costo_actual ?? 0);
-      let margins: any = null;
-      // 1) Buscar por Línea de Producto en el catálogo "Márgenes por Línea"
-      if (form.linea_id) {
-        const { data, error } = await supabase
-          .from("producto_linea_margenes")
-          .select("*")
-          .eq("linea_id", form.linea_id)
-          .eq("activo", true)
-          .maybeSingle();
-        if (error) throw error;
-        margins = data;
-      }
-      // 2) Fallback: fila "General" del mismo catálogo (linea_id NULL)
-      if (!margins) {
-        const { data, error } = await supabase
-          .from("producto_linea_margenes")
-          .select("*")
-          .is("linea_id", null)
-          .maybeSingle();
-        if (error) throw error;
-        margins = data;
-      }
-      // 3) Compatibilidad: si tampoco existe, intentar la clasificación legacy o márgenes globales
-      if (!margins && form.precio_clasificacion_id) {
-        margins = clasificaciones.find((c: any) => c.id === form.precio_clasificacion_id) || null;
-      }
+      // 1) Clasificación de precio vigente, 2) línea del producto, 3) fila General
+      const { data: lineasMargen, error: lineasError } = await supabase
+        .from("producto_linea_margenes")
+        .select("*");
+      if (lineasError) throw lineasError;
+      let margins: any = resolverMargenes(
+        { precio_clasificacion_id: form.precio_clasificacion_id || null, linea_id: form.linea_id || null },
+        clasificaciones,
+        lineasMargen,
+      );
+      // 4) Último recurso: márgenes generales
       if (!margins) {
         const { data, error } = await supabase
           .from("precio_config_global").select("*").limit(1).maybeSingle();
@@ -1220,13 +1212,11 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
                       <div><span className="text-muted-foreground">UF1:</span> ${Number(p.precio_base_uf1 ?? 0).toFixed(2)}</div>
                       <div><span className="text-muted-foreground">UF2:</span> ${Number(p.precio_uf2 ?? 0).toFixed(2)}</div>
                       <div><span className="text-muted-foreground">UF3:</span> ${Number(p.precio_uf3 ?? 0).toFixed(2)}</div>
-                      <div><span className="text-muted-foreground">UF4:</span> ${Number(p.precio_uf4 ?? 0).toFixed(2)}</div>
                     </TableCell>
                     <TableCell className="text-xs whitespace-nowrap">
                       <div><span className="text-muted-foreground">R1:</span> ${Number(p.precio_r1 ?? 0).toFixed(2)}</div>
                       <div><span className="text-muted-foreground">R2:</span> ${Number(p.precio_r2 ?? 0).toFixed(2)}</div>
                       <div><span className="text-muted-foreground">R3:</span> ${Number(p.precio_r3 ?? 0).toFixed(2)}</div>
-                      <div><span className="text-muted-foreground">R4:</span> ${Number(p.precio_r4 ?? 0).toFixed(2)}</div>
                     </TableCell>
                     <TableCell><Badge variant={p.is_active ? "default" : "secondary"}>{p.is_active ? "Sí" : "No"}</Badge></TableCell>
                   </TableRow>
@@ -1351,11 +1341,9 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
                   ["precio_base_uf1", "Base UF1"],
                   ["precio_uf2", "UF2"],
                   ["precio_uf3", "UF3"],
-                  ["precio_uf4", "UF4"],
                   ["precio_r1", "R1"],
                   ["precio_r2", "R2"],
                   ["precio_r3", "R3"],
-                  ["precio_r4", "R4"],
                   ["precio_lista_galper", "Lista Galper"],
                 ] as string[][]).map(([k, label]) => (
                   <div key={k}><Label className="text-xs">{label}</Label><Input type="number" step="0.01" value={(form as any)[k]} onChange={e => set(k, Number(e.target.value))} /></div>
@@ -1527,14 +1515,12 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
                     ["Base UF1", viewProduct.precio_base_uf1],
                     ["UF2", viewProduct.precio_uf2],
                     ["UF3", viewProduct.precio_uf3],
-                    ["UF4", viewProduct.precio_uf4],
                     ["R1", viewProduct.precio_r1],
                     ["R2", viewProduct.precio_r2],
                     ["R3", viewProduct.precio_r3],
-                    ["R4", viewProduct.precio_r4],
                     ["Lista Galper", viewProduct.precio_lista_galper],
                   ] as [string, number][]).map(([label, val]) => (
-                    <div key={label}><p className="text-xs text-muted-foreground">{label}</p><p className="text-sm font-mono">${Number(val ?? 0).toFixed(2)}</p></div>
+                    <div key={label}><p className="text-xs text-muted-foreground">{label}</p><p className="text-sm font-mono">${Number(val ?? 0).toFixed(2)}</p>{rangoEscala(label.replace("Base ", "")) && <p className="text-[10px] text-muted-foreground font-light">{rangoEscala(label.replace("Base ", ""))}</p>}</div>
                   ))}
                 </div>
               </div>

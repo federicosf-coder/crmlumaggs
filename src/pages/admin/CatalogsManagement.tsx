@@ -2107,11 +2107,9 @@ const LINEA_MARGIN_LEVELS = [
   { key: "margen_uf1", label: "UF1" },
   { key: "margen_uf2", label: "UF2" },
   { key: "margen_uf3", label: "UF3" },
-  { key: "margen_uf4", label: "UF4" },
   { key: "margen_r1",  label: "R1" },
   { key: "margen_r2",  label: "R2" },
   { key: "margen_r3",  label: "R3" },
-  { key: "margen_r4",  label: "R4" },
 ] as const;
 
 function LineaMargenesTab() {
@@ -2149,8 +2147,8 @@ function LineaMargenesTab() {
 
   const emptyForm: any = {
     linea_id: "", nombre: "", activo: true,
-    margen_uf1: 0, margen_uf2: 0, margen_uf3: 0, margen_uf4: 0,
-    margen_r1: 0, margen_r2: 0, margen_r3: 0, margen_r4: 0,
+    margen_uf1: 0, margen_uf2: 0, margen_uf3: 0,
+    margen_r1: 0, margen_r2: 0, margen_r3: 0,
   };
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -2194,6 +2192,9 @@ function LineaMargenesTab() {
         activo: form.activo,
       };
       for (const l of LINEA_MARGIN_LEVELS) payload[l.key] = Number(form[l.key] ?? 0);
+      // UF4 y R4 ya no se capturan: copian la escala 3.
+      payload.margen_uf4 = payload.margen_uf3;
+      payload.margen_r4 = payload.margen_r3;
       if (!payload.nombre) throw new Error("El nombre es requerido");
       if (editingId) {
         const { error } = await supabase.from("producto_linea_margenes").update(payload).eq("id", editingId);
@@ -2240,7 +2241,7 @@ function LineaMargenesTab() {
             <Tags className="h-4 w-4" /> Márgenes por Línea de Producto
           </CardTitle>
           <p className="text-xs text-muted-foreground font-light mt-1">
-            Define los 8 porcentajes de utilidad (UF1-UF4, R1-R4) por Línea. La fila <strong>General</strong> se usa como fallback cuando un producto no tiene línea o su línea no está en este catálogo. Fórmula: <code>Precio = Costo / (1 - margen%/100)</code>.
+            Define los 6 porcentajes de utilidad (UF1-UF3, R1-R3) por Línea. La fila <strong>General</strong> se usa como fallback cuando un producto no tiene línea o su línea no está en este catálogo. Fórmula: <code>Precio = Costo / (1 - margen%/100)</code>.
           </p>
         </div>
         <Button size="sm" onClick={openNew}><Plus className="h-4 w-4 mr-1" /> Nuevo</Button>
@@ -2269,11 +2270,11 @@ function LineaMargenesTab() {
                     <TableCell className="text-sm">{r.nombre}</TableCell>
                     <TableCell className="text-xs whitespace-nowrap">
                       UF1: {Number(r.margen_uf1).toFixed(1)}% · UF2: {Number(r.margen_uf2).toFixed(1)}%<br/>
-                      UF3: {Number(r.margen_uf3).toFixed(1)}% · UF4: {Number(r.margen_uf4).toFixed(1)}%
+                      UF3: {Number(r.margen_uf3).toFixed(1)}%
                     </TableCell>
                     <TableCell className="text-xs whitespace-nowrap">
                       R1: {Number(r.margen_r1).toFixed(1)}% · R2: {Number(r.margen_r2).toFixed(1)}%<br/>
-                      R3: {Number(r.margen_r3).toFixed(1)}% · R4: {Number(r.margen_r4).toFixed(1)}%
+                      R3: {Number(r.margen_r3).toFixed(1)}%
                     </TableCell>
                     <TableCell><Badge variant={r.activo ? "default" : "secondary"}>{r.activo ? "Sí" : "No"}</Badge></TableCell>
                     <TableCell className="text-right">
@@ -2351,7 +2352,7 @@ function LineaMargenesTab() {
             </div>
             <div>
               <Label className="text-xs uppercase tracking-wide text-muted-foreground mb-2 block">Márgenes de utilidad (%)</Label>
-              <div className="grid grid-cols-4 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 {LINEA_MARGIN_LEVELS.map(lvl => (
                   <div key={lvl.key}>
                     <Label className="text-xs">{lvl.label}</Label>

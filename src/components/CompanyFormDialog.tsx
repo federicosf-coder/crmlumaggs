@@ -1,4 +1,5 @@
 import { syncEjecutivosConPlaza } from "@/lib/ejecutivoPorPlaza";
+import { ESCALAS_PRECIO, rangoEscala } from "@/lib/escalasPrecio";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -91,10 +92,7 @@ export const INDUSTRIAS_OPTIONS = [
 
 
 export const TIPO_DESTINO_OPTIONS = ["Usuario final", "Revendedor"];
-export const POTENCIAL_UNIDADES_OPTIONS = [
-  "UF1 1–10 unidades", "UF2 11–45 unidades", "UF3 46–90 unidades", "UF4 90 o más unidades",
-  "R1 Menos de 45 unidades", "R2 46–90 unidades", "R3 91–135 unidades", "R4 135 o más unidades",
-];
+export const POTENCIAL_UNIDADES_OPTIONS = ESCALAS_PRECIO.map(e => `${e.v} · ${rangoEscala(e.v)}`);
 export const TOMADOR_DECISION_OPTIONS = ["Dueño-operador", "Dueño + mecánico", "Encargado de mantenimiento", "Administrador / Compras"];
 export const RIESGO_OPTIONS = ["Alto", "Medio", "Bajo"];
 export const ORIGEN_CONTACTO_OPTIONS = ["Cliente nos buscó", "Prospección activa (nosotros lo buscamos)", "Referido técnico"];
@@ -105,16 +103,7 @@ export const EVALUACION_OPTIONS = [
 export const ROL_LUBRICANTE_OPTIONS = ["Crítico para la operación", "Importante pero no estratégico", "Insumo más"];
 export const TIPO_CLIENTE_OPTIONS = ["Contado", "Crédito Directo", "Crédito Cescemex"];
 
-export const LISTA_PRECIOS_OPTIONS = [
-  { v: "UF1", l: "UF1 1–10 unidades" },
-  { v: "UF2", l: "UF2 11–45 unidades" },
-  { v: "UF3", l: "UF3 46–90 unidades" },
-  { v: "UF4", l: "UF4 90 o más unidades" },
-  { v: "R1", l: "R1 Menos de 45 unidades" },
-  { v: "R2", l: "R2 46–90 unidades" },
-  { v: "R3", l: "R3 91–135 unidades" },
-  { v: "R4", l: "R4 135 o más unidades" },
-];
+export const LISTA_PRECIOS_OPTIONS: { v: string; l: string }[] = ESCALAS_PRECIO.map(e => ({ v: e.v, l: `${e.v} · ${rangoEscala(e.v)}` }));
 
 export const TIPO_PAGO_OPTS = [
   { v: "contado", l: "Contado" },
@@ -1147,6 +1136,9 @@ export function CompanyFormDialog({ open, onOpenChange, onCreated, editData }: P
                     <SelectContent>
                       <SelectItem value="none">Sin asignar</SelectItem>
                       {LISTA_PRECIOS_OPTIONS.map(o => <SelectItem key={o.v} value={o.v}>{o.l}</SelectItem>)}
+                      {form.lista_precios && !LISTA_PRECIOS_OPTIONS.some(o => o.v === form.lista_precios) && (
+                        <SelectItem value={form.lista_precios}>{form.lista_precios} (valor anterior)</SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                 </div>

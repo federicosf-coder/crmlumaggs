@@ -18,16 +18,15 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Plus, Pencil, Trash2, Percent, Tags } from "lucide-react";
+import { rangoEscala } from "@/lib/escalasPrecio";
 
 export const MARGIN_LEVELS = [
   { key: "margen_uf1", label: "UF1" },
   { key: "margen_uf2", label: "UF2" },
   { key: "margen_uf3", label: "UF3" },
-  { key: "margen_uf4", label: "UF4" },
   { key: "margen_r1",  label: "R1" },
   { key: "margen_r2",  label: "R2" },
   { key: "margen_r3",  label: "R3" },
-  { key: "margen_r4",  label: "R4" },
 ] as const;
 
 /** Mapping from margin column → product price column. */
@@ -53,6 +52,9 @@ export function computePricesFromCost(costo: number, margins: Margins): Record<s
     const denom = 1 - m / 100;
     out[MARGIN_TO_PRICE[lvl.key]] = denom > 0 ? Number((costo / denom).toFixed(2)) : 0;
   }
+  // UF4 y R4 ya no se usan: se conservan ocultas copiando la escala 3.
+  out.precio_uf4 = out.precio_uf3;
+  out.precio_r4 = out.precio_r3;
   return out;
 }
 
@@ -86,7 +88,7 @@ function GlobalMarginsSection() {
       if (!data) throw new Error("Sin registro de configuración");
       const { error } = await supabase
         .from("precio_config_global")
-        .update(form as any)
+        .update({ ...form, margen_uf4: form.margen_uf3, margen_r4: form.margen_r3 } as any)
         .eq("id", (data as any).id);
       if (error) throw error;
     },
@@ -110,10 +112,11 @@ function GlobalMarginsSection() {
       <CardContent>
         {isLoading ? <p className="text-muted-foreground text-sm">Cargando...</p> : (
           <>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {MARGIN_LEVELS.map(lvl => (
                 <div key={lvl.key}>
                   <Label className="text-xs uppercase tracking-wide">{lvl.label} (%)</Label>
+                  <p className="text-[10px] text-muted-foreground font-light mb-1">{rangoEscala(lvl.label)}</p>
                   <Input
                     type="number" step="0.01" min={0} max={99.99}
                     value={form[lvl.key] ?? 0}
@@ -137,8 +140,8 @@ function GlobalMarginsSection() {
 // ─── Sección B: Clasificaciones ─────────────────────────────────
 const emptyClasif = {
   nombre: "", descripcion: "", activo: true,
-  margen_uf1: 0, margen_uf2: 0, margen_uf3: 0, margen_uf4: 0,
-  margen_r1: 0, margen_r2: 0, margen_r3: 0, margen_r4: 0,
+  margen_uf1: 0, margen_uf2: 0, margen_uf3: 0,
+  margen_r1: 0, margen_r2: 0, margen_r3: 0,
 };
 
 function ClasificacionesSection() {
@@ -171,11 +174,12 @@ function ClasificacionesSection() {
   const save = useMutation({
     mutationFn: async () => {
       if (!form.nombre?.trim()) throw new Error("El nombre es requerido");
+      const payload = { ...form, margen_uf4: form.margen_uf3, margen_r4: form.margen_r3 };
       if (editingId) {
-        const { error } = await supabase.from("precio_clasificaciones").update(form).eq("id", editingId);
+        const { error } = await supabase.from("precio_clasificaciones").update(payload).eq("id", editingId);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("precio_clasificaciones").insert(form);
+        const { error } = await supabase.from("precio_clasificaciones").insert(payload);
         if (error) throw error;
       }
     },
@@ -208,7 +212,7 @@ function ClasificacionesSection() {
             <Tags className="h-4 w-4" /> Clasificaciones para Precio
           </CardTitle>
           <p className="text-xs text-muted-foreground font-light mt-1">
-            Cada clasificación define sus propios 8 porcentajes de margen.
+            Cada clasificación define sus propios 6 porcentajes de margen.
           </p>
         </div>
         <Button size="sm" onClick={openNew}><Plus className="h-4 w-4 mr-1" /> Nueva</Button>
@@ -233,11 +237,11 @@ function ClasificacionesSection() {
                   <TableCell className="text-sm text-muted-foreground">{c.descripcion || "—"}</TableCell>
                   <TableCell className="text-xs whitespace-nowrap">
                     UF1: {Number(c.margen_uf1).toFixed(1)}% · UF2: {Number(c.margen_uf2).toFixed(1)}%<br/>
-                    UF3: {Number(c.margen_uf3).toFixed(1)}% · UF4: {Number(c.margen_uf4).toFixed(1)}%
+                    UF3: {Number(c.margen_uf3).toFixed(1)}%
                   </TableCell>
                   <TableCell className="text-xs whitespace-nowrap">
                     R1: {Number(c.margen_r1).toFixed(1)}% · R2: {Number(c.margen_r2).toFixed(1)}%<br/>
-                    R3: {Number(c.margen_r3).toFixed(1)}% · R4: {Number(c.margen_r4).toFixed(1)}%
+                    R3: {Number(c.margen_r3).toFixed(1)}%
                   </TableCell>
                   <TableCell><Badge variant={c.activo ? "default" : "secondary"}>{c.activo ? "Sí" : "No"}</Badge></TableCell>
                   <TableCell className="text-right">
@@ -280,10 +284,11 @@ function ClasificacionesSection() {
             </div>
             <div>
               <Label className="text-xs uppercase tracking-wide mb-2 block">Márgenes (%)</Label>
-              <div className="grid grid-cols-4 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 {MARGIN_LEVELS.map(lvl => (
                   <div key={lvl.key}>
                     <Label className="text-xs">{lvl.label}</Label>
+                    <p className="text-[10px] text-muted-foreground font-light mb-1">{rangoEscala(lvl.label)}</p>
                     <Input
                       type="number" step="0.01" min={0} max={99.99}
                       value={form[lvl.key] ?? 0}

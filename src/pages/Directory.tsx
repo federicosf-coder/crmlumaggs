@@ -1569,9 +1569,9 @@ export default function Directory() {
           { key: "plaza_id", label: "Plaza", type: "select", options: plazasList.map(p => ({ value: p.id, label: p.nombre })) },
           { key: "lista_precios", label: "Lista de precios", type: "select", options: [
             { value: "UF1", label: "UF1" }, { value: "UF2", label: "UF2" },
-            { value: "UF3", label: "UF3" }, { value: "UF4", label: "UF4" },
+            { value: "UF3", label: "UF3" },
             { value: "R1", label: "R1" }, { value: "R2", label: "R2" },
-            { value: "R3", label: "R3" }, { value: "R4", label: "R4" },
+            { value: "R3", label: "R3" },
             { value: "lista_galper", label: "Lista Galper" },
           ]},
           { key: "is_active", label: "Estado", type: "select", options: [

@@ -23,6 +23,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { MARGIN_LEVELS, MARGIN_TO_PRICE, computePricesFromCost } from "@/pages/inventory/PreciosConfigTab";
 import { MapeoTabsContent } from "@/pages/inventario/MapeoProductos";
+import { resolverMargenes } from "@/lib/escalasPrecio";
 import { useCostosIgnorados } from "@/hooks/useMapeoProductos";
 
 // ─── Tipos de archivo ───────────────────────────────────────────
@@ -320,7 +321,7 @@ export default function GestionCostos() {
   const { data: listasMarca } = useQuery({
     queryKey: ["inv_costos_listas_marca"],
     queryFn: async () => {
-      const [costos, archivosRes, prodsRes, nivelesAll, margenesRes, inactivosRes] = await Promise.all([
+      const [costos, archivosRes, prodsRes, nivelesAll, margenesRes, inactivosRes, clasificacionesRes] = await Promise.all([
         fetchAll((from, to) =>
           supabase
             .from("inv_costos_producto")
@@ -330,7 +331,7 @@ export default function GestionCostos() {
             .range(from, to)
         ),
         supabase.from("inv_archivos_referencia").select("id, tipo"),
-        supabase.from("productos").select("codigo, nombre_producto, presentaciones(nombre), precio_base_uf1, linea_id").eq("is_active", true).limit(20000),
+        supabase.from("productos").select("codigo, nombre_producto, presentaciones(nombre), precio_base_uf1, linea_id, precio_clasificacion_id").eq("is_active", true).limit(20000),
         fetchAll((from, to) =>
           supabase
             .from("inv_niveles_inventario")
@@ -340,6 +341,7 @@ export default function GestionCostos() {
         ),
         supabase.from("producto_linea_margenes").select("*").eq("activo", true),
         supabase.from("productos").select("codigo").eq("is_active", false),
+        supabase.from("precio_clasificaciones").select("*"),
       ]);
       const tipoPorArchivo = new Map<string, string>(((archivosRes.data as any[]) || []).map((a: any) => [a.id, String(a.tipo || "").toLowerCase()]));
       const prodsAll = (prodsRes.data as any[]) || [];
@@ -347,12 +349,12 @@ export default function GestionCostos() {
       const nombrePorCodigo = new Map<string, string>(prodsAll.map((p: any) => [p.codigo, p.nombre_producto]));
       const presentacionPorCodigo = new Map<string, string | null>(prodsAll.map((p: any) => [p.codigo, p.presentaciones?.nombre ?? null]));
       const uf1PorCodigo = new Map<string, number | null>(prodsAll.map((p: any) => [p.codigo, p.precio_base_uf1 ?? null]));
-      const lineaIdPorCodigo = new Map<string, string | null>(prodsAll.map((p: any) => [p.codigo, p.linea_id ?? null]));
-      const margenesPorLinea = new Map<string | null, any>();
-      for (const m of ((margenesRes.data as any[]) || [])) margenesPorLinea.set(m.linea_id, m);
+      const productoPorCodigo = new Map<string, any>(prodsAll.map((p: any) => [p.codigo, p]));
+      const lineasMargen = (margenesRes.data as any[]) || [];
+      const clasificacionesPrecio = (clasificacionesRes.data as any[]) || [];
       const calcPrecioSiGalper = (codigo: string, costo: number | null): number | null => {
         if (costo == null) return null;
-        const margins = margenesPorLinea.get(lineaIdPorCodigo.get(codigo) ?? null) ?? margenesPorLinea.get(null);
+        const margins = resolverMargenes(productoPorCodigo.get(codigo), clasificacionesPrecio, lineasMargen);
         if (!margins) return null;
         const mRec: Record<string, number> = {};
         for (const lvl of MARGIN_LEVELS) mRec[lvl.key] = Number((margins as any)[lvl.key] ?? 0);
@@ -558,9 +560,7 @@ function BajasPendientesSection({ userId }: { userId?: string }) {
     setProcesando(true);
     try {
       const { data: lineaMargenes } = await supabase.from("producto_linea_margenes").select("*").eq("activo", true);
-      const margenesPorLinea = new Map<string | null, any>();
-      for (const m of lineaMargenes || []) margenesPorLinea.set(m.linea_id, m);
-      const margenGeneral = margenesPorLinea.get(null);
+      const { data: clasificacionesPrecio } = await supabase.from("precio_clasificaciones").select("*");
 
       let ok = 0, fail = 0;
       for (const item of items) {
@@ -573,7 +573,7 @@ function BajasPendientesSection({ userId }: { userId?: string }) {
           costo_mercado_pendiente_desde: null,
         };
 
-        const margins = margenesPorLinea.get(item.linea_id) || margenGeneral;
+        const margins = resolverMargenes(item, clasificacionesPrecio, lineaMargenes);
         let nuevoUf1: number | null = null;
         if (margins) {
           const mRec: Record<string, number> = {};
@@ -948,7 +948,7 @@ function BibliotecaSection({ archivos, onRefresh, userId }: { archivos: any[]; o
       // 2) Cargar todos los productos con sus relaciones (marca, linea)
       const { data: productosAll, error: pe } = await supabase
         .from("productos")
-        .select("id, codigo, nombre_producto, costo_actual, precio_base_uf1, linea_id, costo_mercado_pendiente_desde, marca:product_option_values!productos_marca_id_fkey(value)")
+        .select("id, codigo, nombre_producto, costo_actual, precio_base_uf1, linea_id, precio_clasificacion_id, costo_mercado_pendiente_desde, marca:product_option_values!productos_marca_id_fkey(value)")
         .eq("is_active", true);
       if (pe) throw pe;
       const esGonher = (p: any) => String(p?.marca?.value || "").toLowerCase().includes("gonher");
@@ -962,9 +962,7 @@ function BibliotecaSection({ archivos, onRefresh, userId }: { archivos: any[]; o
 
       // 3) Cargar márgenes (por línea + general)
       const { data: lineaMargenes } = await supabase.from("producto_linea_margenes").select("*").eq("activo", true);
-      const margenesPorLinea = new Map<string | null, any>();
-      for (const m of lineaMargenes || []) margenesPorLinea.set(m.linea_id, m);
-      const margenGeneral = margenesPorLinea.get(null);
+      const { data: clasificacionesPrecio } = await supabase.from("precio_clasificaciones").select("*");
 
       // 4) Resolver IDs de archivos (para FKs)
       const idArchivo = (tipo: string) => archivosPorTipo.get(tipo)?.id || null;
@@ -1075,7 +1073,7 @@ function BibliotecaSection({ archivos, onRefresh, userId }: { archivos: any[]; o
         if (duplicados.has(codigo)) { razones.push("codigo_duplicado"); nivel = "bloqueo"; }
 
         // Calcular precios propuestos
-        const margins = margenesPorLinea.get(producto.linea_id) || margenGeneral;
+        const margins = resolverMargenes(producto, clasificacionesPrecio, lineaMargenes);
         const precios: Record<string, number> = {};
         if (margins) {
           const mRec: Record<string, number> = {};

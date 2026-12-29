@@ -1,4 +1,5 @@
 import { companyOption } from "@/lib/companyLabel";
+import { rangoEscala } from "@/lib/escalasPrecio";
 import { useState, useEffect, useRef } from "react";
 
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -599,6 +600,9 @@ function DocumentFormContent() {
   const handleAddProduct = async () => {
     if (!newProductForm.codigo.trim() || !newProductForm.nombre_producto.trim()) return;
     const payload: any = { ...newProductForm };
+    // UF4 y R4 ya no se capturan: copian la escala 3.
+    payload.precio_uf4 = payload.precio_uf3;
+    payload.precio_r4 = payload.precio_r3;
     for (const k of ["presentacion_id", "marca_id", "aplicacion_id", "uso_id", "formula_id", "viscosidad_id", "categoria_id", "linea_id"]) {
       if (!payload[k]) payload[k] = null;
     }
@@ -1566,20 +1570,18 @@ function DocumentFormContent() {
                         <TableCell className="text-center px-1">
                           {prod ? (
                             <div className="flex flex-col gap-y-0.5 text-xs text-muted-foreground leading-tight">
-                              <span>1: {Number(prod.precio_base_uf1).toFixed(0)}</span>
-                              <span>2: {Number(prod.precio_uf2).toFixed(0)}</span>
-                              <span>3: {Number(prod.precio_uf3).toFixed(0)}</span>
-                              <span>4: {Number(prod.precio_uf4).toFixed(0)}</span>
+                              <span title={rangoEscala("UF1")}>1: {Number(prod.precio_base_uf1).toFixed(0)}</span>
+                              <span title={rangoEscala("UF2")}>2: {Number(prod.precio_uf2).toFixed(0)}</span>
+                              <span title={rangoEscala("UF3")}>3: {Number(prod.precio_uf3).toFixed(0)}</span>
                             </div>
                           ) : "—"}
                         </TableCell>
                         <TableCell className="text-center px-1">
                           {prod ? (
                             <div className="flex flex-col gap-y-0.5 text-xs text-muted-foreground leading-tight">
-                              <span>1: {Number(prod.precio_r1).toFixed(0)}</span>
-                              <span>2: {Number(prod.precio_r2).toFixed(0)}</span>
-                              <span>3: {Number(prod.precio_r3).toFixed(0)}</span>
-                              <span>4: {Number(prod.precio_r4).toFixed(0)}</span>
+                              <span title={rangoEscala("R1")}>1: {Number(prod.precio_r1).toFixed(0)}</span>
+                              <span title={rangoEscala("R2")}>2: {Number(prod.precio_r2).toFixed(0)}</span>
+                              <span title={rangoEscala("R3")}>3: {Number(prod.precio_r3).toFixed(0)}</span>
                             </div>
                           ) : "—"}
                         </TableCell>
@@ -1854,8 +1856,8 @@ function DocumentFormContent() {
               <h4 className="font-semibold text-sm mb-3">Precios</h4>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                 {[
-                  ...(canViewCostos ? [["costo_actual", "Costo Actual"]] : []), ["precio_base_uf1", "Base UF1"], ["precio_uf2", "UF2"], ["precio_uf3", "UF3"], ["precio_uf4", "UF4"],
-                  ["precio_r1", "R1"], ["precio_r2", "R2"], ["precio_r3", "R3"], ["precio_r4", "R4"], ["precio_lista_galper", "Lista Galper"],
+                  ...(canViewCostos ? [["costo_actual", "Costo Actual"]] : []), ["precio_base_uf1", "Base UF1"], ["precio_uf2", "UF2"], ["precio_uf3", "UF3"],
+                  ["precio_r1", "R1"], ["precio_r2", "R2"], ["precio_r3", "R3"], ["precio_lista_galper", "Lista Galper"],
                 ].map(([k, label]) => (
                   <div key={k}><Label className="text-xs">{label}</Label><Input type="number" value={(newProductForm as any)[k]} onChange={e => setNP(k, Number(e.target.value))} /></div>
                 ))}
