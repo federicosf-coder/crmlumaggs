@@ -15,8 +15,8 @@ const db = supabase as any;
 async function cargarLista(lista: (typeof LISTAS_PRECIO)[number]) {
   const [productos, niveles, compras, pedidas, carga] = await Promise.all([
     fetchAllRows<any>((a, b) => db.from("productos")
-      .select("codigo, nombre_producto, lista_nombre, lista_tipo, lista_subtipo, precio_base_uf1, precio_uf2, precio_uf3, precio_r1, precio_r2, precio_r3, presentaciones(nombre), marca:product_option_values!productos_marca_id_fkey!inner(value)")
-      .eq("is_active", true).eq("lista_visible", true).in("marca.value", lista.marcas).order("codigo").range(a, b)),
+      .select("codigo, nombre_producto, lista_nombre, lista_tipo, lista_subtipo, precio_base_uf1, precio_uf2, precio_uf3, precio_r1, precio_r2, precio_r3, presentaciones(nombre), marca:product_option_values!productos_marca_id_fkey(value)")
+      .eq("is_active", true).eq("lista_visible", true).order("codigo").range(a, b)),
     fetchAllRows<any>((a, b) => db.from("inv_niveles_inventario")
       .select("codigo_producto").eq("empresa_vendedora", lista.empresa).gt("stock_total", 0).order("id").range(a, b)),
     fetchAllRows<any>((a, b) => db.from("inv_kardex_movimientos")
@@ -39,7 +39,7 @@ async function cargarLista(lista: (typeof LISTAS_PRECIO)[number]) {
   const primera = compras.reduce<string | null>((min, c) => (c.fecha && (!min || c.fecha < min) ? c.fecha : min), null);
   const cubiertos = primera ? parseInt(mesesDesde(primera).replace("<", "")) : 0;
   const sinCompra = cubiertos >= 6 ? `+${cubiertos} m` : "–";
-  const rows: ProductoLista[] = productos.map(p => {
+  const rows: ProductoLista[] = productos.filter(p => lista.marcas.includes(p.marca?.value)).map(p => {
     const codigo = String(p.codigo).trim();
     // Las variaciones (caja de 10 cartuchos: código + letra) toman la compra del producto principal.
     const fecha = ultima.get(codigo) ?? (/^\d+[A-Z]$/.test(codigo) ? ultima.get(codigo.slice(0, -1)) : undefined);
