@@ -20,6 +20,8 @@ import { MergeDuplicatesDialog } from "@/components/directory/MergeDuplicatesDia
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SortMenu } from "@/components/SortMenu";
 import { ProductoBaseCombobox } from "@/components/inventory/ProductoBaseCombobox";
+import { ListaPreciosDialog } from "@/components/inventory/ListaPreciosDialog";
+import { TIPOS_LISTA } from "@/lib/generateListaPreciosPdf";
 import PreciosConfigTab, { MARGIN_LEVELS, computePricesFromCost } from "./PreciosConfigTab";
 import { useStockPorProducto } from "@/hooks/useMapeoProductos";
 import { useCanViewCostos } from "@/hooks/useCanViewCostos";
@@ -662,6 +664,7 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
     producto_base_id: "",
     marca_id: "", aplicacion_id: "", uso_id: "", formula_id: "", viscosidad_id: "", categoria_id: "", linea_id: "",
     precio_clasificacion_id: "",
+    lista_nombre: "", lista_tipo: "", lista_subtipo: "", lista_visible: true,
     costo_actual: 0, precio_base_uf1: 0, precio_uf2: 0, precio_uf3: 0, precio_uf4: 0,
     precio_r1: 0, precio_r2: 0, precio_r3: 0, precio_r4: 0, precio_lista_galper: 0,
   };
@@ -742,6 +745,10 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
       categoria_id: p.categoria_id || "",
       linea_id: p.linea_id || "",
       precio_clasificacion_id: p.precio_clasificacion_id || "",
+      lista_nombre: p.lista_nombre || "",
+      lista_tipo: p.lista_tipo || "",
+      lista_subtipo: p.lista_subtipo || "",
+      lista_visible: p.lista_visible ?? true,
       costo_actual: p.costo_actual ?? 0,
       precio_base_uf1: p.precio_base_uf1 ?? 0,
       precio_uf2: p.precio_uf2 ?? 0,
@@ -762,7 +769,7 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
       // UF4 y R4 ya no se capturan: copian la escala 3.
       payload.precio_uf4 = payload.precio_uf3;
       payload.precio_r4 = payload.precio_r3;
-      for (const k of ["presentacion_id", "producto_base_id", "marca_id", "aplicacion_id", "uso_id", "formula_id", "viscosidad_id", "categoria_id", "linea_id", "precio_clasificacion_id"]) {
+      for (const k of ["presentacion_id", "producto_base_id", "marca_id", "aplicacion_id", "uso_id", "formula_id", "viscosidad_id", "categoria_id", "linea_id", "precio_clasificacion_id", "lista_nombre", "lista_tipo", "lista_subtipo"]) {
         if (!payload[k]) payload[k] = null;
       }
       if (editingId) {
@@ -976,6 +983,7 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
               </div>
             </PopoverContent>
           </Popover>
+          <ListaPreciosDialog />
           {canImportExport && (
             <>
               <Button size="sm" variant="outline" onClick={handleExport}><Download className="mr-1 h-4 w-4" /> Exportar</Button>
@@ -1347,6 +1355,31 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="md:col-span-2 border-t pt-3 mt-2">
+              <h4 className="font-semibold text-sm mb-3">Lista de precios PDF</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="md:col-span-2"><Label className="text-xs">Nombre en la lista</Label><Input placeholder={form.nombre_producto} value={form.lista_nombre} onChange={e => set("lista_nombre", e.target.value)} /></div>
+                <div>
+                  <Label className="text-xs">Tipo de lubricante</Label>
+                  <Select value={form.lista_tipo} onValueChange={v => setForm(prev => ({ ...prev, lista_tipo: v, lista_subtipo: "" }))}>
+                    <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                    <SelectContent>{Object.keys(TIPOS_LISTA).map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-xs">Subtipo</Label>
+                  <Select value={form.lista_subtipo} onValueChange={v => set("lista_subtipo", v)} disabled={!form.lista_tipo}>
+                    <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                    <SelectContent>{(TIPOS_LISTA[form.lista_tipo] || []).map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Switch checked={form.lista_visible} onCheckedChange={v => set("lista_visible", v)} />
+                  <Label>Aparece en la lista</Label>
+                </div>
+              </div>
             </div>
 
             <div className="md:col-span-2 border-t pt-3 mt-2">
