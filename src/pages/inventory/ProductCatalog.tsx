@@ -23,7 +23,7 @@ import { ProductoBaseCombobox } from "@/components/inventory/ProductoBaseCombobo
 import PreciosConfigTab, { MARGIN_LEVELS, computePricesFromCost } from "./PreciosConfigTab";
 import { useStockPorProducto } from "@/hooks/useMapeoProductos";
 import { useCanViewCostos } from "@/hooks/useCanViewCostos";
-import { rangoEscala, resolverMargenes } from "@/lib/escalasPrecio";
+import { ESCALAS_PRECIO, rangoEscala, resolverMargenes } from "@/lib/escalasPrecio";
 import { ALMACEN_LABELS, useKardexCargas } from "@/hooks/useInventario";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -1089,6 +1089,22 @@ export function ProductosTab({ soloNuevo }: { soloNuevo?: { onClose: (creado: bo
       </CardHeader>
 
       <CardContent>
+        <div className="mb-3 rounded-lg border bg-muted/30 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+            {[{ t: "Usuario final", p: "UF" }, { t: "Revendedor", p: "R" }].map(g => (
+              <div key={g.p} className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                <span className="text-xs font-semibold">{g.t}</span>
+                {ESCALAS_PRECIO.filter(e => e.v.replace(/\d/g, "") === g.p).map(e => (
+                  <span key={e.v} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-xs whitespace-nowrap">
+                    <span className="font-semibold text-primary">{e.v}</span>
+                    <span className="tabular-nums">{e.rango}</span>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[11px] text-muted-foreground">Unidades equivalentes que el cliente debe comprar al mes para cada nivel. Una cubeta de 19 L cuenta como 1 y un tambor de 208 L como 11.</p>
+        </div>
         {isLoading ? <p className="text-muted-foreground">Cargando...</p> : vista === "cards" ? (
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
             {filteredProductos.map((p: any) => {
