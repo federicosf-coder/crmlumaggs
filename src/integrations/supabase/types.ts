@@ -9196,6 +9196,10 @@ export type Database = {
           id: string
           is_active: boolean
           linea_id: string | null
+          lista_nombre: string | null
+          lista_subtipo: string | null
+          lista_tipo: string | null
+          lista_visible: boolean
           marca_id: string | null
           nombre_producto: string
           precio_base_uf1: number
@@ -9241,6 +9245,10 @@ export type Database = {
           id?: string
           is_active?: boolean
           linea_id?: string | null
+          lista_nombre?: string | null
+          lista_subtipo?: string | null
+          lista_tipo?: string | null
+          lista_visible?: boolean
           marca_id?: string | null
           nombre_producto: string
           precio_base_uf1?: number
@@ -9284,6 +9292,10 @@ export type Database = {
           id?: string
           is_active?: boolean
           linea_id?: string | null
+          lista_nombre?: string | null
+          lista_subtipo?: string | null
+          lista_tipo?: string | null
+          lista_visible?: boolean
           marca_id?: string | null
           nombre_producto?: string
           precio_base_uf1?: number

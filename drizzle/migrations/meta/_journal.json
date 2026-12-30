@@ -183,6 +183,13 @@
       "when": 1798579859779,
       "tag": "0025_contabilidad_costos_aplicar_orden_margenes",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798661155077,
+      "tag": "0026_productos_lista_columns",
+      "breakpoints": true
     }
   ]
 }
